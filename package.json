@@ -1,0 +1,43 @@
+{
+  "name": "tiya-pet",
+  "version": "1.0.0",
+  "description": "缇雅桌宠 - 完全本地透明桌宠",
+  "main": "main.js",
+  "author": "Gift",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "com.gift.tiyapet",
+    "productName": "缇雅桌宠",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "generated-images/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "icon.ico"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourname/tiya-pet.git"
+  }
+}

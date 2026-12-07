@@ -1,0 +1,31 @@
+# 依赖
+node_modules/
+
+# 构建产物（exe、asar、打包目录都很大，不适合提交到仓库）
+dist/
+dist-*/
+*.exe
+*.msi
+*.zip
+*.7z
+
+# Electron 运行时缓存 / 锁文件
+pet-runtime/
+DIPS*
+Cache/
+Code Cache/
+GPUCache/
+*.log
+
+# 系统 / 编辑器文件
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# 中间产物与调试文件（历史迭代图片、截图等不入库）
+*_check.png
+*_capture.png
+debug/

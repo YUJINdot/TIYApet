@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none';">
+<title>缇雅桌宠</title>
+<style>
+  body { margin:0; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:transparent; font-family:"Microsoft YaHei",sans-serif; overflow:hidden; }
+  .stage { position:relative; width:320px; height:320px; flex-shrink:0; }
+  .pet { position:absolute; inset:0; z-index:1; animation:breathe 3.4s ease-in-out infinite; transform-origin:50% 88%; }
+  canvas { display:block; width:320px; height:320px; }
+
+  /* 摸头特效：人物背后的金色四角星，按住淡入、松开淡出 */
+  .sparkles { position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0; transition:opacity .28s ease; }
+  .sparkles.on { opacity:1; }
+  .sparkles i { position:absolute; width:14px; height:14px; transform-origin:50% 50%; opacity:0;
+    background:url('generated-images/sparkle_icon.png') center / contain no-repeat;
+    filter:drop-shadow(0 0 5px rgba(255,181,46,.75));
+    animation:twinkle 1.15s ease-in-out infinite; }
+  .sparkles i:nth-child(1) { left:64px;  top:64px;  width:15px; height:15px; animation-delay:0s; }
+  .sparkles i:nth-child(2) { left:238px; top:58px;  width:11px; height:11px; animation-delay:.18s; }
+  .sparkles i:nth-child(3) { left:88px;  top:126px; width:10px; height:10px; animation-delay:.36s; }
+  .sparkles i:nth-child(4) { left:232px; top:130px; width:14px; height:14px; animation-delay:.54s; }
+  .sparkles i:nth-child(5) { left:58px;  top:180px; width:12px; height:12px; animation-delay:.72s; }
+  .sparkles i:nth-child(6) { left:250px; top:184px; width:10px; height:10px; animation-delay:.9s; }
+  .sparkles i:nth-child(7) { left:128px; top:34px;  width:9px;  height:9px;  animation-delay:1.05s; }
+  .sparkles i:nth-child(8) { left:192px; top:40px;  width:13px; height:13px; animation-delay:.63s; }
+  @keyframes twinkle {
+    0%,100% { opacity:.15; transform:scale(.65) rotate(0deg); }
+    50%     { opacity:1;   transform:scale(1.15) rotate(45deg); }
+  }
+
+  /* 摸鱼互动：鱼缸内冒起的小泡泡 */
+  .bubbles { position:absolute; inset:0; z-index:2; pointer-events:none; opacity:0; transition:opacity .2s ease; }
+  .bubbles.on { opacity:1; }
+  .bubbles i { position:absolute; width:6px; height:6px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.95); background:rgba(205,238,255,.28);
+    box-shadow:0 0 4px rgba(255,255,255,.85); opacity:0; }
+  .bubbles.on i { animation:bubbleRise 1.05s ease-out forwards; }
+  .bubbles i:nth-child(1) { left:190px; top:262px; animation-delay:0s; }
+  .bubbles i:nth-child(2) { left:199px; top:265px; animation-delay:.12s; width:5px; height:5px; }
+  .bubbles i:nth-child(3) { left:208px; top:263px; animation-delay:.24s; width:7px; height:7px; }
+  .bubbles i:nth-child(4) { left:196px; top:266px; animation-delay:.36s; width:4px; height:4px; }
+  @keyframes bubbleRise {
+    0%   { opacity:0; transform:translateY(0) scale(.5); }
+    18%  { opacity:1; }
+    100% { opacity:0; transform:translateY(-22px) scale(1.2); }
+  }
+  /* 打盹：呼吸变慢 */
+  .pet.dozing { animation-duration:5.8s; }
+  /* 打盹小 Z：从头顶右上方缓缓飘起淡出 */
+  .sleep-z { position:absolute; inset:0; z-index:3; pointer-events:none; opacity:0; transition:opacity .8s ease; }
+  .sleep-z.on { opacity:1; }
+  .sleep-z i { position:absolute; font-family:Georgia,"Times New Roman",serif; font-weight:bold;
+    color:#4a6fa5; text-shadow:0 1px 3px rgba(255,255,255,.95); opacity:.95; }
+  .sleep-z.on i { animation:zFloat 3.2s ease-in-out infinite; }
+  .sleep-z i:nth-child(1) { left:250px; top:60px; font-size:24px; animation-delay:-0.4s; }
+  .sleep-z i:nth-child(2) { left:272px; top:42px; font-size:17px; animation-delay:-1.5s; }
+  .sleep-z i:nth-child(3) { left:290px; top:26px; font-size:12px; animation-delay:-2.6s; }
+  @keyframes zFloat {
+    0%   { opacity:.4;  transform:translate(0,8px) scale(.85); }
+    25%  { opacity:1; }
+    75%  { opacity:.9; }
+    100% { opacity:.4;  transform:translate(12px,-18px) scale(1.08); }
+  }
+  /* 喝水提醒：头顶温柔气泡 + 水滴 */
+  .water-tip { position:absolute; inset:0; z-index:4; pointer-events:none; opacity:0; }
+  .water-tip.on { animation:tipFade 3.2s ease forwards; }
+  @keyframes tipFade {
+    0%   { opacity:0; }
+    12%  { opacity:1; }
+    88%  { opacity:1; }
+    100% { opacity:0; }
+  }
+  .water-tip .bubble { position:absolute; right:0px; top:14px; padding:8px 12px;
+    background:#ffffff; border:2px solid #4a9fd4; border-radius:13px;
+    color:#1a4c72; font-weight:bold; font-size:13px; white-space:nowrap;
+    box-shadow:0 3px 12px rgba(40,100,160,.32); }
+  .water-tip .bubble::after { content:""; position:absolute; left:20px; bottom:-8px;
+    width:0; height:0; border-left:8px solid transparent; border-right:8px solid transparent;
+    border-top:9px solid #fff; }
+  .water-tip .drop { position:absolute; right:60px; top:2px; width:13px; height:13px;
+    background:#79c4f0; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+    animation:dropPulse 1.6s ease-in-out infinite; }
+  @keyframes dropPulse { 0%,100%{transform:rotate(-45deg) scale(1)} 50%{transform:rotate(-45deg) scale(1.18)} }
+  /* 坏笑吐槽：头顶俏皮气泡，随坏笑播放淡入淡出 */
+  .grin-tip { position:absolute; inset:0; z-index:4; pointer-events:none; opacity:0; }
+  .grin-tip.on { animation:grinTipFade 2.7s ease forwards; }
+  @keyframes grinTipFade {
+    0%   { opacity:0; transform:translateY(4px); }
+    12%  { opacity:1; transform:translateY(0); }
+    86%  { opacity:1; transform:translateY(0); }
+    100% { opacity:0; transform:translateY(-3px); }
+  }
+  .grin-tip .bubble { position:absolute; right:2px; top:16px; padding:7px 12px;
+    background:#fff; border:2px solid #d98a2b; border-radius:13px;
+    color:#7a4a12; font-weight:bold; font-size:13px; white-space:nowrap;
+    box-shadow:0 3px 12px rgba(160,100,30,.28); }
+  .grin-tip .bubble::after { content:""; position:absolute; left:20px; bottom:-8px;
+    width:0; height:0; border-left:8px solid transparent; border-right:8px solid transparent;
+    border-top:9px solid #fff; }
+  /* 节日祝福：头顶左侧气泡（与右侧喝水/坏笑气泡错开，互不遮挡），持续 5s */
+  .holiday-tip { position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; }
+  .holiday-tip.on { animation:holidayTipFade 5s ease forwards; }
+  @keyframes holidayTipFade {
+    0%   { opacity:0; transform:translateY(4px); }
+    10%  { opacity:1; transform:translateY(0); }
+    88%  { opacity:1; transform:translateY(0); }
+    100% { opacity:0; transform:translateY(-3px); }
+  }
+  .holiday-tip .bubble { position:absolute; left:0px; top:14px; padding:7px 12px;
+    background:#fff; border:2px solid #c96fae; border-radius:13px;
+    color:#7a2b5c; font-weight:bold; font-size:13px; white-space:nowrap;
+    box-shadow:0 3px 12px rgba(160,60,130,.28); }
+  .holiday-tip .bubble::after { content:""; position:absolute; right:20px; bottom:-8px;
+    width:0; height:0; border-left:8px solid transparent; border-right:8px solid transparent;
+    border-top:9px solid #fff; }
+  /* 变身大黑鳍鲨：鱼缸鲨鱼 3 倍大（约 103px 宽），最高交互层 */
+  .shark-form { position:absolute; inset:0; z-index:6; display:none; cursor:grab; touch-action:none; }
+  .shark-form.on { display:block; }
+  .shark-form.dragging { cursor:grabbing; }
+  .shark-form img { position:absolute; left:50%; top:56%; width:103px; height:auto;
+    transform:translate(-50%,-50%); pointer-events:none; user-select:none;
+    filter:drop-shadow(0 4px 8px rgba(60,80,100,.22)); }
+  /* 变身烟雾：灰白烟团从中心扩散并淡出 */
+  .smoke { position:absolute; inset:0; z-index:7; pointer-events:none; opacity:0; }
+  .smoke.on { animation:smokeHold 1.1s ease forwards; }
+  .smoke i { position:absolute; left:50%; top:56%; width:26px; height:26px; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,255,255,.96) 0%, rgba(214,222,230,.82) 45%, rgba(190,202,214,0) 72%);
+    opacity:0; }
+  .smoke.on i { animation:smokePuff 1.1s ease-out forwards; }
+  .smoke i:nth-child(1){--sx:-46px;--sy:6px;animation-delay:0s}
+  .smoke i:nth-child(2){--sx:-30px;--sy:-26px;animation-delay:.03s}
+  .smoke i:nth-child(3){--sx:-6px;--sy:-40px;animation-delay:.06s}
+  .smoke i:nth-child(4){--sx:20px;--sy:-28px;animation-delay:.02s}
+  .smoke i:nth-child(5){--sx:44px;--sy:0px;animation-delay:.05s}
+  .smoke i:nth-child(6){--sx:24px;--sy:28px;animation-delay:.08s}
+  .smoke i:nth-child(7){--sx:-4px;--sy:38px;animation-delay:.01s}
+  .smoke i:nth-child(8){--sx:-30px;--sy:26px;animation-delay:.07s}
+  .smoke i:nth-child(9){--sx:-62px;--sy:-16px;animation-delay:.09s;width:20px;height:20px}
+  .smoke i:nth-child(10){--sx:60px;--sy:-18px;animation-delay:.04s;width:22px;height:22px}
+  .smoke i:nth-child(11){--sx:-14px;--sy:-58px;animation-delay:.11s;width:18px;height:18px}
+  .smoke i:nth-child(12){--sx:14px;--sy:56px;animation-delay:.06s;width:19px;height:19px}
+  .smoke i:nth-child(13){--sx:-54px;--sy:34px;animation-delay:.1s;width:17px;height:17px}
+  .smoke i:nth-child(14){--sx:54px;--sy:32px;animation-delay:.12s;width:18px;height:18px}
+  .smoke i:nth-child(15){--sx:0px;--sy:0px;animation-delay:0s;width:40px;height:40px}
+  .smoke i:nth-child(16){--sx:8px;--sy:-14px;animation-delay:.09s;width:30px;height:30px}
+  @keyframes smokePuff {
+    0%   { opacity:0; transform:translate(-50%,-50%) scale(.3); }
+    22%  { opacity:.95; }
+    100% { opacity:0; transform:translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(2.1); }
+  }
+  @keyframes smokeHold { 0%,100%{opacity:0} 15%,85%{opacity:1} }
+
+  /* ===== 桌宠纯净版：隐藏全部调试 UI，仅保留人物 ===== */
+  .hint,.badge,button { display:none !important; }
+  #fallback { display:none; width:320px; height:320px; }
+  @keyframes breathe { 0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.018)} }
+  .hint { margin-top:20px; color:#668; font-size:13px; }
+  .badge { margin-top:8px; color:#9ab; font-size:12px; }
+  button { margin-top:16px; padding:6px 14px; border:1px solid #a9c4dd; border-radius:14px;
+    background:#fff; color:#567; font-size:12px; cursor:pointer; }
+  button:hover { background:#eef6ff; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="sparkles" id="sparkles">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div class="bubbles" id="bubbles">
+      <i></i><i></i><i></i><i></i>
+    </div>
+    <div class="pet" id="pet">
+      <canvas id="cv" width="320" height="320"></canvas>
+      <img id="fallback" alt="缇雅">
+      <div class="sleep-z" id="sleepZ">
+        <i>Z</i><i>z</i><i>z</i>
+      </div>
+      <div class="water-tip" id="waterTip">
+        <div class="bubble">该喝水啦～</div>
+        <div class="drop"></div>
+      </div>
+      <div class="grin-tip" id="grinTip">
+        <div class="bubble">在摸鱼？</div>
+      </div>
+      <div class="holiday-tip" id="holidayTip">
+        <div class="bubble" id="holidayBubble"></div>
+      </div>
+    </div>
+    <!-- 变身形态：大黑鳍鲨（最高优先级，冻结其他交互） -->
+    <div class="shark-form" id="sharkForm">
+      <img id="sharkBig" src="generated-images/shark_big.png" alt="小鲨鱼">
+    </div>
+    <!-- 变身烟雾：一圈扩散淡出的烟团 -->
+    <div class="smoke" id="smoke">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+  </div>
+  <div class="hint">缇雅会自然眨眼、开心眯眼笑，偶尔安静地歪一下头；鼠标停在脸附近她会轻轻看你，此时不眨眼不歪头也不笑；按住她的头会低头微笑冒星星，摸一下鱼缸小鲨鱼会躲开吐泡泡；30 分钟没交互她会闭眼打盹冒小 Z，睡满 30 分钟自己醒，或碰碰她（鼠标移上去、点击或摸她）就醒，平时正常用电脑不会吵醒她；每到整点她会举起水杯提醒你喝水；晚上十点到早上七点，她会自动打哈欠代替微笑；鼠标和键盘都超过 30 分钟没动，她会偷偷坏笑吐槽一句“在摸鱼？”，动动鼠标或敲下键盘就重新计时；节日当天首次摸她，她会冒出节日祝福气泡（生日是12月6日）；按住她的身体（头部以下、鱼缸以外）可以拖动她换个位置，点「归位」回到中间；连续三次摸鱼缸小鲨鱼，她会化作一只大黑鳍鲨（此形态下其他动作全部冻结），按住可拖动，双击变回</div>
+  <div class="badge">20 帧眨眼 · 开心眯眼笑 · 鱼缸鲨鱼待机 · 脸部悬停视线跟随 · 静默打盹 · 整点喝水提醒 · 夜间 20 帧打哈欠 · 30 分钟空闲坏笑补帧 + 吐槽气泡 · 节日祝福气泡（含农历/节气） · 按住身体拖拽移动 · 三击小鲨鱼变身大黑鳍鲨（双击还原） · WebGL 连续网格 · 高清渲染</div>
+  <button id="testBtn">歪头试试</button>
+  <button id="happyBtn">开心试试</button>
+  <button id="fishBtn">鲨鱼试试</button>
+  <button id="fishPatBtn">摸鱼试试</button>
+  <button id="patBtn">摸头试试</button>
+  <button id="gazeBtn">视线试试</button>
+  <button id="sleepBtn">打盹试试</button>
+  <button id="waterBtn">喝水试试</button>
+  <button id="yawnBtn">打哈欠试试</button>
+  <button id="grinBtn">坏笑试试</button>
+  <button id="holidayBtn">节日试试</button>
+  <button id="resetPosBtn">归位</button>
+  <button id="sharkBtn">变身试试</button>
+
+<script>
+  const cv = document.getElementById('cv');
+  const fallback = document.getElementById('fallback');
+  const sparkles = document.getElementById('sparkles');
+  const bubbles = document.getElementById('bubbles');
+  const sleepZ = document.getElementById('sleepZ');
+  const grinTip = document.getElementById('grinTip');
+  const pet = document.getElementById('pet');
+  const stage = document.querySelector('.stage');
+  // 拖拽移动：按住身体非头部/非鱼缸区域，整个舞台跟随位移（transform 不影响 getBoundingClientRect 语义）
+  let dragging = false, dragPointerId = null, dragStartX = 0, dragStartY = 0, dragBaseX = 0, dragBaseY = 0;
+  let stageX = 0, stageY = 0;
+  // 变身形态：小黑鳍鲨，最高优先级，冻结其他一切交互
+  const sharkForm = document.getElementById('sharkForm');
+  const sharkBig = document.getElementById('sharkBig');
+  const smoke = document.getElementById('smoke');
+  let sharkMode = false, transforming = false;
+  let fishClickCount = 0, fishClickTimer = null;
+  let sharkDrag = false, sharkDragId = null, sharkStartX = 0, sharkStartY = 0, sharkBaseX = 0, sharkBaseY = 0, sharkMoved = 0;
+  // 边界保护：保证舞台至少保留 KEEP 像素在视口内，拖不到屏幕外、不会被截断或拖丢
+  function clampStage(nx, ny) {
+    const r = stage.getBoundingClientRect();          // 当前（含位移）矩形
+    const baseLeft = r.left - stageX, baseTop = r.top - stageY;  // 反推未位移基准，resize 后仍准确
+    const SZ = Math.max(r.width, 1), KEEP = 180;      // 用实际舞台尺寸，避免布局压缩导致误判
+    let minLeft = KEEP - SZ, maxLeft = window.innerWidth - KEEP;
+    let minTop  = KEEP - SZ, maxTop  = window.innerHeight - KEEP;
+    let left = baseLeft + nx, top = baseTop + ny;
+    left = (minLeft > maxLeft) ? (minLeft + maxLeft) / 2 : Math.max(minLeft, Math.min(maxLeft, left));
+    top  = (minTop  > maxTop ) ? (minTop  + maxTop ) / 2 : Math.max(minTop,  Math.min(maxTop,  top));
+    return [left - baseLeft, top - baseTop];
+  }
+  function applyStageClamp() {
+    const [x, y] = clampStage(stageX, stageY);
+    stageX = x; stageY = y;
+    stage.style.transform = 'translate(' + stageX + 'px,' + stageY + 'px)';
+  }
+
+  // ---------- 变身形态：小黑鳍鲨（最高优先级，冻结其他交互） ----------
+  function playSmoke() {
+    smoke.classList.remove('on'); void smoke.offsetWidth; smoke.classList.add('on');
+    setTimeout(() => smoke.classList.remove('on'), 1150);
+  }
+  // 冻结所有正在进行的动作与计时器，避免残留回调在变身期间改画面/弹气泡
+  function freezeInteractions() {
+    blinking = false; emoting = false; yawning = false;
+    grinning = false; grinPending = false; grinToken++; grinAllowedImg = null;
+    grinTip.classList.remove('on');
+    drinking = false; waterTip.classList.remove('on');
+    sleeping = false; pet.classList.remove('dozing'); sleepZ.classList.remove('on');
+    clearTimeout(sleepTimer); clearTimeout(sleepEndTimer); clearTimeout(grinTimer);
+    if (tiltAnim) { tiltAnim = null; applyTilt(0); }
+    patting = false; holdingPat = false; patAnimating = false; currentPatImg = null; patToken++;
+    sparkles.classList.remove('on');
+    gazeActive = false; gazeSuspended = false; gazeTargetX = 0; gazeTargetY = 0;
+    fishReacting = false; fishToken++; bubbles.classList.remove('on');
+    holidayTip.classList.remove('on');
+    clearTimeout(fishClickTimer); fishClickCount = 0;
+  }
+  function enterSharkMode() {
+    if (sharkMode || transforming) return;
+    transforming = true;
+    fishClickCount = 0; clearTimeout(fishClickTimer);
+    playSmoke();
+    // 烟雾中段完成形态切换
+    setTimeout(() => {
+      freezeInteractions();
+      sharkMode = true;
+      pet.style.display = 'none';
+      sharkForm.classList.add('on');
+      setImage(frames['open_n']);   // 被 sharkMode 守卫拦截，仅复位内部状态
+      transforming = false;
+    }, 480);
+  }
+  function exitSharkMode() {
+    if (!sharkMode || transforming) return;
+    transforming = true;
+    playSmoke();
+    setTimeout(() => {
+      sharkForm.classList.remove('on');
+      pet.style.display = '';
+      sharkMode = false;
+      dirty = true;   // 强制重绘主体
+      transforming = false;
+      // 恢复后重新启动各循环/计时
+      resetSleepTimer(); resetGrinTimer();
+      autoBlink(); autoHappy(); autoTilt(); if (!fishReacting) autoFish();
+    }, 480);
+  }
+  // 三击鱼缸小鲨鱼触发变身（在 reactFish 里调用）
+  function countFishClick() {
+    if (sharkMode || transforming) return false;
+    fishClickCount++;
+    clearTimeout(fishClickTimer);
+    fishClickTimer = setTimeout(() => { fishClickCount = 0; }, 750);
+    if (fishClickCount >= 3) { enterSharkMode(); return true; }
+    return false;
+  }
+  // 大鲨鱼：长按拖动（复用舞台位移 + 边界保护）
+  sharkForm.addEventListener('pointerdown', e => {
+    if (!sharkMode || transforming) return;
+    e.preventDefault();
+    sharkDrag = true; sharkDragId = e.pointerId; sharkMoved = 0;
+    sharkStartX = e.clientX; sharkStartY = e.clientY;
+    sharkBaseX = stageX; sharkBaseY = stageY;
+    sharkForm.classList.add('dragging');
+    try { sharkForm.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  sharkForm.addEventListener('pointermove', e => {
+    if (!sharkDrag || e.pointerId !== sharkDragId) return;
+    const dx = e.clientX - sharkStartX, dy = e.clientY - sharkStartY;
+    sharkMoved = Math.max(sharkMoved, Math.abs(dx) + Math.abs(dy));
+    [stageX, stageY] = clampStage(sharkBaseX + dx, sharkBaseY + dy);
+    stage.style.transform = 'translate(' + stageX + 'px,' + stageY + 'px)';
+  });
+  function endSharkDrag(e) {
+    if (!sharkDrag || e.pointerId !== sharkDragId) return;
+    sharkDrag = false; sharkDragId = null;
+    sharkForm.classList.remove('dragging');
+    try { sharkForm.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+  sharkForm.addEventListener('pointerup', endSharkDrag);
+  sharkForm.addEventListener('pointercancel', endSharkDrag);
+  // 大鲨鱼：双击（且非拖动）变回缇雅
+  sharkForm.addEventListener('dblclick', e => {
+    if (!sharkMode || sharkMoved > 12) return;
+    e.preventDefault();
+    exitSharkMode();
+  });
+  // 高清：backing store 按设备像素比放大（上限 3 倍），CSS 尺寸保持不变
+  const CSS_SIZE = 320;
+  const DPR = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(CSS_SIZE * DPR);
+  cv.height = Math.round(CSS_SIZE * DPR);
+  cv.style.width = CSS_SIZE + 'px';
+  cv.style.height = CSS_SIZE + 'px';
+  let dirty = true, currentImg = null, tiltAngle = 0;
+  let patNod = 0, nodTarget = 0, nodRAF = null;
+  // 视线轻跟随：仅脸部附近悬停触发；摸头优先级最高，触发后本次悬停不再恢复
+  let gazeX = 0, gazeY = 0, gazeTargetX = 0, gazeTargetY = 0;
+  let gazeActive = false, gazeSuspended = false, dbgGazeForce = false;
+  const lastPointer = { x: 0, y: 0, inside: false };
+
+  // ---------- 眨眼帧：眼睛(open,33,66,closed) × 眉毛(u2,u1,n,d1,d2) ----------
+  const EYES = ['open','33','66','closed'];
+  const BROWS = ['u2','u1','n','d1','d2'];
+  const frames = {};
+  EYES.forEach(e => BROWS.forEach(b => {
+    const img = new Image();
+    img.onload = () => { if (img === currentImg) { uploadTexture(); dirty = true; } };
+    img.src = 'generated-images/pet_' + e + '_' + b + '.png';
+    frames[e + '_' + b] = img;
+  }));
+  currentImg = frames['open_n'];
+  fallback.src = currentImg.src;
+
+  // 打盹专用闭眼帧（生图，睡颜比快速眨眼的闭眼更放松柔和）
+  const sleepClosedImg = new Image();
+  sleepClosedImg.onload = () => {
+    if (sleepClosedImg === currentImg) { uploadTexture(); dirty = true; }
+  };
+  sleepClosedImg.src = 'generated-images/pet_sleep_closed.png';
+
+  // 喝水提醒帧（生图，单手举起透明水杯，其余与待机帧完全一致）
+  const drinkImg = new Image();
+  drinkImg.onload = () => {
+    if (drinkImg === currentImg) { uploadTexture(); dirty = true; }
+  };
+  drinkImg.src = 'generated-images/pet_drink.png';
+
+  // 打哈欠帧（生图，困倦眯眼 + 小哈欠嘴，其余与待机帧完全一致）
+  const yawnImg = new Image();
+  yawnImg.onload = () => {
+    if (yawnImg === currentImg) { uploadTexture(); dirty = true; }
+  };
+  yawnImg.src = 'generated-images/pet_yawn.png';
+
+  // 打哈欠嘴部渐变帧 m00..m90（眼睛统一眯眼风格，无初始睫毛混入）
+  const yawnMouthImages = {};
+  for (let k = 0; k < 100; k += 10) {
+    const img = new Image();
+    img.onload = () => { if (img === currentImg) { uploadTexture(); dirty = true; } };
+    img.src = 'generated-images/pet_yawn_m' + String(k).padStart(2, '0') + '.png';
+    yawnMouthImages[k] = img;
+  }
+
+  // 开心表情帧：睁眼 → 半眯眼 → 全眯眼笑（生图，颜色已统一）
+  const happyImages = {};
+  ['happy_half','happy_full','happy_half_smile','happy_full_smile','happy_full_smile_33','happy_full_smile_66','happy_full_smile_04','happy_full_smile_08','happy_full_smile_12','happy_full_smile_16','happy_full_smile_20','happy_full_smile_25','happy_full_smile_29'].forEach(n => {
+    const img = new Image();
+    img.onload = () => {
+      if ((holdingPat || patAnimating) && img === currentPatImg) uploadTexture();
+      dirty = true;
+    };
+    img.src = 'generated-images/' + n + '.png';
+    happyImages[n] = img;
+  });
+
+  // 鱼缸小鲨鱼摆动覆盖层：只含鱼缸内局部像素，其余全透明
+  const fishImages = {};
+  let fishFrame = 0;
+  for (let i = 0; i < 15; i++) {
+    const img = new Image();
+    img.onload = () => { if (Number(img.dataset.i) === fishFrame) uploadFishTexture(); };
+    img.dataset.i = String(i);
+    img.src = 'generated-images/fish_swim_' + i + '.png';
+    fishImages[i] = img;
+  }
+
+  // 摸头按住状态：显示层最高优先级，过渡与保持期间都由摸头序列接管
+  let holdingPat = false, patAnimating = false, currentPatImg = null;
+  const HOLD_SMILE_IMG = happyImages.happy_full_smile_33;
+
+  // 坏笑帧（生图，狡黠半眯眼 + 单边嘴角上扬，其余与待机帧完全一致）
+  const grinImg = new Image();
+  grinImg.onload = () => { if (grinImg === currentImg) { uploadTexture(); dirty = true; } };
+  grinImg.src = 'generated-images/pet_grin.png';
+  // 坏笑过渡帧：眼睛仍睁着，先扬起嘴角
+  const grinMouthImg = new Image();
+  grinMouthImg.onload = () => { if (grinMouthImg === currentImg) { uploadTexture(); dirty = true; } };
+  grinMouthImg.src = 'generated-images/pet_grin_mouth.png';
+  // 坏笑补帧：段A 扬嘴（睁眼底），段B 眯眼（扬嘴底），各 5 档
+  const GRIN_MOUTH_T = [20,40,60,80,100], GRIN_EYE_T = [20,40,60,80,100];
+  const grinMouthFrames = {}, grinEyeFrames = {};
+  GRIN_MOUTH_T.forEach(k => {
+    const im = new Image(); im.src = 'generated-images/pet_grin_mouth_t' + String(k).padStart(3,'0') + '.png';
+    grinMouthFrames[k] = im;
+  });
+  GRIN_EYE_T.forEach(k => {
+    const im = new Image(); im.src = 'generated-images/pet_grin_eye_t' + String(k).padStart(3,'0') + '.png';
+    grinEyeFrames[k] = im;
+  });
+
+  // 坏笑状态：鼠标 + 键盘全局空闲 30 分钟触发，优先级高于其他待机动作
+  let grinning = false, grinTimer = null, grinPending = false, grinToken = 0;
+  let grinAllowedImg = null;   // 坏笑当前阶段允许显示的帧
+  const GRIN_DELAY = 30 * 60 * 1000;
+
+  function setImage(img) {
+    if (sharkMode) return;   // 变身形态冻结一切主体画面切换
+    if ((holdingPat || patAnimating) && currentPatImg) img = currentPatImg;
+    // 坏笑播放期间只允许当前阶段的坏笑帧，防止其他动画残留的定时器覆盖画面
+    if (grinning && img !== grinAllowedImg) return;
+    if (img === currentImg) return;
+    currentImg = img;
+    fallback.src = img.src;
+    uploadTexture();
+    dirty = true;
+  }
+  function show(eye, brow) { setImage(frames[eye + '_' + brow]); }
+
+  // 打盹：无交互 30 分钟进入，闭眼慢呼吸冒小 Z；睡满 30 分钟自动结束，或与缇雅交互立即结束
+  let sleeping = false, sleepTimer = null, sleepEndTimer = null, wakePulse = 0;
+  const SLEEP_DELAY = 30 * 60 * 1000;      // 30 分钟无交互后打盹
+  const SLEEP_DURATION = 30 * 60 * 1000;   // 打盹最长持续 30 分钟后自动结束
+  function enterSleep(force) {
+    if (sharkMode) return;
+    if (sleeping) return;
+    if (!force && (gazeActive || holdingPat || patAnimating || blinking || emoting || tiltAnim || grinning)) return;
+    if (grinning) { grinToken++; grinning = false; grinTip.classList.remove('on'); }   // 打盹优先于坏笑，直接打断
+    sleeping = true;
+    pet.classList.add('dozing');
+    sleepZ.classList.add('on');
+    setImage(sleepClosedImg);
+    // 睡满 30 分钟自动醒来，并重新计时（之后仍保持无交互则再次打盹）
+    clearTimeout(sleepEndTimer);
+    sleepEndTimer = setTimeout(() => {
+      wakeUp();
+      resetSleepTimer();
+    }, SLEEP_DURATION);
+  }
+  function wakeUp() {
+    if (!sleeping) return;
+    clearTimeout(sleepEndTimer);
+    sleeping = false;
+    pet.classList.remove('dozing');
+    sleepZ.classList.remove('on');
+    setImage(frames['open_n']);
+  }
+  function resetSleepTimer() {
+    clearTimeout(sleepTimer);
+    sleepTimer = setTimeout(enterSleep, SLEEP_DELAY);
+  }
+  // ---------- 节日祝福：当日首次交互弹一次气泡，不打断当前动作 ----------
+  const holidayTip = document.getElementById('holidayTip');
+  const holidayBubble = document.getElementById('holidayBubble');
+  let holidayShownDate = null;   // 记录已弹过的日期 YYYY-MM-DD，跨天自动重置
+  // 节气：天文算法——太阳视黄经达到指定度数即为交节时刻，二分求时刻后换算北京时间日期。
+  // [名称, 黄经°, 常年基准月, 基准日]；清明按用户要求归入 C 组，故节气组不含清明。
+  const JIEQI = [
+    ['春分',0,3,20],['谷雨',30,4,20],['立夏',45,5,5],['小满',60,5,21],['芒种',75,6,5],
+    ['夏至',90,6,21],['小暑',105,7,7],['大暑',120,7,23],['立秋',135,8,7],['处暑',150,8,23],
+    ['白露',165,9,7],['秋分',180,9,23],['寒露',195,10,8],['霜降',210,10,23],
+    ['立冬',225,11,7],['小雪',240,11,22],['大雪',255,12,7],['冬至',270,12,22],
+    ['小寒',285,1,5],['大寒',300,1,20],['立春',315,2,4],['雨水',330,2,18],['惊蛰',345,3,5],
+  ];
+  function sunLongitude(jd) {
+    const T = (jd - 2451545.0) / 36525;
+    let L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+    L0 %= 360; if (L0 < 0) L0 += 360;
+    let M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+    M %= 360; if (M < 0) M += 360;
+    const Mr = M * Math.PI / 180;
+    const C = (1.914602 - 0.004817*T - 0.000014*T*T) * Math.sin(Mr)
+            + (0.019993 - 0.000101*T) * Math.sin(2*Mr) + 0.000289 * Math.sin(3*Mr);
+    let apparent = L0 + C - 0.00569 - 0.00478 * Math.sin((125.04 - 1934.136*T) * Math.PI/180);
+    apparent %= 360; if (apparent < 0) apparent += 360;
+    return apparent;
+  }
+  function jdFromYMD(y, m, d) { return Date.UTC(y, m-1, d) / 86400000 + 2440587.5; }
+  function jieqiDate(year, deg, bm, bd) {
+    let lo = jdFromYMD(year, bm, bd) - 4, hi = jdFromYMD(year, bm, bd) + 4;
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2;
+      const diff = ((sunLongitude(mid) - deg + 540) % 360) - 180;
+      if (diff < 0) lo = mid; else hi = mid;
+    }
+    const d = new Date(((lo + hi)/2 - 2440587.5 + 8/24) * 86400000);  // 北京时间
+    return (d.getUTCMonth()+1) + '/' + d.getUTCDate();
+  }
+  // 农历月日（Intl 中文历）：返回 [月, 日]
+  const lunarFmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {month:'numeric', day:'numeric'});
+  function lunarMD(d) {
+    const p = lunarFmt.formatToParts(d);
+    return [Number(p.find(x => x.type === 'month').value), Number(p.find(x => x.type === 'day').value)];
+  }
+  // 第 n 个星期几（n 从 1 起，0=周日）
+  function nthWeekday(year, month, weekday, n) {
+    const first = new Date(year, month-1, 1).getDay();
+    return 1 + ((weekday - first + 7) % 7) + (n-1)*7;
+  }
+  // 返回 {text, group}：group A=XX节快乐, B=生日快乐, C=今天是XX节；无节日返回 null
+  function resolveHoliday(now) {
+    const y = now.getFullYear(), m = now.getMonth()+1, d = now.getDate();
+    const md = m + '/' + d;
+    const [lm, ld] = lunarMD(now);
+    const G_A = 'A', G_B = 'B', G_C = 'C';
+    // B：生日 9/2——优先级最高
+    if (m === 9 && d === 2) return {text:'生日快乐！', group:G_B};
+    // C 组固定节日：清明（同时是节气，归入 C）、妇女节 3/8、儿童节 6/1
+    if (md === '3/8') return {text:'今天是妇女节', group:G_C};
+    if (md === '6/1') return {text:'今天是儿童节', group:G_C};
+    if (jieqiDate(y, 15, 4, 5) === md) return {text:'今天是清明节', group:G_C};   // 清明黄经15°，基准4/5
+    // C 组农历节日：中元 7/15
+    if (lm === 7 && ld === 15) return {text:'今天是中元节', group:G_C};
+    // C 组浮动节日：母亲节（5月第2个周日）、父亲节（6月第3个周日）
+    if (m === 5 && d === nthWeekday(y,5,0,2)) return {text:'今天是母亲节', group:G_C};
+    if (m === 6 && d === nthWeekday(y,6,0,3)) return {text:'今天是父亲节', group:G_C};
+    // A 组固定公历节日
+    const A_FIXED = {
+      '1/1':'元旦', '4/1':'愚人节', '5/1':'劳动节', '10/1':'国庆节',
+      '10/31':'万圣节', '12/25':'圣诞节',
+    };
+    if (A_FIXED[md]) return {text:A_FIXED[md] + '快乐！', group:G_A};
+    // A 组农历节日：春节 1/1、元宵 1/15、端午 5/5、中秋 8/15、腊八 12/8、除夕（腊月最后一天）
+    const A_LUNAR = {'1/1':'春节','1/15':'元宵节','5/5':'端午节','8/15':'中秋节','12/8':'腊八节'};
+    if (A_LUNAR[lm+'/'+ld]) return {text:A_LUNAR[lm+'/'+ld] + '快乐！', group:G_A};
+    const tomorrow = new Date(y, m-1, d+1);
+    const [tm, td] = lunarMD(tomorrow);
+    if (lm === 12 && tm === 1 && td === 1) return {text:'除夕快乐！', group:G_A};
+    // A 组浮动节日：感恩节（11月第4个周四）
+    if (m === 11 && d === nthWeekday(y,11,4,4)) return {text:'感恩节快乐！', group:G_A};
+    // A 组节气（清明已在 C 组处理，这里不会重复）
+    for (const t of JIEQI) {
+      if (jieqiDate(y,t[1],t[2],t[3]) === md) return {text:t[0] + '快乐！', group:G_A};
+    }
+    return null;
+  }
+  function showHolidayTip(force) {
+    if (sharkMode) return;
+    const now = new Date();
+    const key = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+    if (!force && holidayShownDate === key) return;   // 当日只弹一次
+    const info = force ? (resolveHoliday(now) || {text:'生日快乐！', group:'B'}) : resolveHoliday(now);
+    if (!info) return;
+    holidayShownDate = key;
+    holidayBubble.textContent = info.text;
+    holidayTip.classList.remove('on'); void holidayTip.offsetWidth; holidayTip.classList.add('on');
+  }
+  function noteActivity() {
+    if (sharkMode) return;   // 变身形态冻结一切交互
+    wakeUp();
+    showHolidayTip();   // 节日祝福：当日首次交互弹一次，纯气泡层，不打断任何动作
+    // 与缇雅交互时若正在坏笑，立即收起（交互优先）
+    if (grinning) { grinToken++; grinning = false; gazeSuspended = false; grinTip.classList.remove('on'); setImage(frames['open_n']); }
+    // 与缇雅交互时若正在喝水/打哈欠，立即收起（摸头/摸鱼等交互优先）
+    if (drinking) {
+      drinking = false;
+      waterTip.classList.remove('on');
+      setImage(frames['open_n']);
+    }
+    if (yawning) { yawning = false; setImage(frames['open_n']); }
+    resetSleepTimer();
+  }
+  resetSleepTimer();
+
+  // 喝水提醒：整点（每小时 00 分）自动举杯提示，也可手动触发。
+  // 举起 → 保持 → 放下；期间气泡浮现，抑制眨眼/歪头/微笑，摸头摸鱼优先。
+  const waterTip = document.getElementById('waterTip');
+  let drinking = false;
+  function drinkWater(force) {
+    if (sharkMode) return;
+    if (drinking) return;
+    if (!force && (gazeActive || holdingPat || patAnimating || blinking || emoting || tiltAnim)) return;
+    wakeUp();   // 打盹时先唤醒
+    // 坏笑与喝水撞上时：喝水优先，坏笑排队到喝水结束后播放
+    if (grinning) { grinToken++; grinning = false; grinPending = true; grinTip.classList.remove('on'); }
+    drinking = true;
+    setImage(drinkImg);
+    waterTip.classList.add('on');
+    setTimeout(() => {
+      waterTip.classList.remove('on');
+      setImage(frames['open_n']);
+      setTimeout(() => {
+        drinking = false;
+        if (grinPending) { grinPending = false; setTimeout(() => playGrin(true), 400); }
+      }, 300);
+    }, 3200);
+  }
+  function scheduleHourlyDrink() {
+    const now = new Date();
+    const msToHour = (60 - now.getMinutes()) * 60000 - now.getSeconds() * 1000 - now.getMilliseconds();
+    setTimeout(() => {
+      drinkWater();
+      scheduleHourlyDrink();   // 递归排下一次整点
+    }, Math.max(1000, msToHour));
+  }
+  scheduleHourlyDrink();
+
+  let blinking = false, emoting = false, yawning = false;
+  function blink(mode) {
+    if (sharkMode || transforming) return;
+    if (sleeping || grinning || drinking || yawning || gazeActive || blinking || emoting || holdingPat || patAnimating) return;
+    blinking = true;
+    const t = mode === 'slow' ? [90,130,160,130,90,70] : [45,35,90,45,40,30];
+    const seq = [['33','d1',t[0]], ['66','d1',t[1]], ['closed','d2',t[2]],
+                 ['66','d1',t[3]], ['33','n',t[4]], ['open','u1',t[5]]];
+    let d = 0;
+    for (const [eye,brow,dur] of seq) { setTimeout(() => show(eye,brow), d); d += dur; }
+    setTimeout(() => { show('open','n'); blinking = false; }, d);
+  }
+  function autoBlink() {
+    const short = Math.random() < 0.2;
+    const delay = short ? 800 + Math.random()*1500 : 2500 + Math.random()*5000;
+    setTimeout(() => { if (!sharkMode) blink(Math.random() < 0.15); autoBlink(); }, delay);
+  }
+  autoBlink();
+
+  // 开心眯眼笑 + 嘴部微笑：眯眼先起 → 嘴角扬起 → 保持 → 收 → 睁眼
+  function happySmile() {
+    if (sharkMode || transforming) return;
+    if (sleeping || grinning || drinking || yawning || gazeActive || blinking || emoting || holdingPat || patAnimating) return;
+    emoting = true;
+    // 20 帧：半眯→全眯→9档扬嘴(04..33)→8档收嘴(29..04)→全眯→半眯→睁眼
+    // 总时长保持约 1520ms；最大微笑保持 850→1000ms，过渡段相应压缩约 150ms
+    const seq = [
+      [happyImages.happy_half, 50],
+      [happyImages.happy_full, 50],
+      [happyImages.happy_full_smile_04, 21],
+      [happyImages.happy_full_smile_08, 21],
+      [happyImages.happy_full_smile_12, 21],
+      [happyImages.happy_full_smile_16, 21],
+      [happyImages.happy_full_smile_20, 21],
+      [happyImages.happy_full_smile_25, 21],
+      [happyImages.happy_full_smile_29, 21],
+      [happyImages.happy_full_smile_33, 1000],  // 最大微笑（含蓄档，保持加长）
+      [happyImages.happy_full_smile_29, 22],
+      [happyImages.happy_full_smile_25, 22],
+      [happyImages.happy_full_smile_20, 22],
+      [happyImages.happy_full_smile_16, 22],
+      [happyImages.happy_full_smile_12, 22],
+      [happyImages.happy_full_smile_08, 22],
+      [happyImages.happy_full_smile_04, 22],
+      [happyImages.happy_full, 35],
+      [happyImages.happy_half, 45],
+      [frames['open_n'], 0],
+    ];
+    let d = 0;
+    for (const [img, dur] of seq) {
+      setTimeout(() => setImage(img), d);
+      d += dur;
+    }
+    setTimeout(() => { emoting = false; }, d);
+  }
+  // 打哈欠 20 帧：睁眼→眯眼(全帧统一眯眼睫毛)→嘴10档张开→保持→10档收回→睁眼
+  // 全程不再混入眨眼帧（避免初始睁眼睫毛混入）；播放速度加快，峰值保持时间不变。
+  function yawn() {
+    if (sharkMode || transforming) return;
+    if (sleeping || grinning || drinking || yawning || gazeActive || blinking || emoting || holdingPat || patAnimating) return;
+    yawning = true;
+    const seq = [
+      [yawnMouthImages[0], 70],       // 睁眼→眯眼闭嘴（一步到位，睫毛干净）
+    ];
+    for (let k = 10; k <= 90; k += 10) seq.push([yawnMouthImages[k], 55]);  // 10档张嘴
+    seq.push([yawnImg, 1500]);                                              // 峰值保持
+    for (let k = 90; k >= 10; k -= 10) seq.push([yawnMouthImages[k], 50]);  // 10档收嘴
+    seq.push([yawnMouthImages[0], 70]);
+    seq.push([frames['open_n'], 0]);
+    let d = 0;
+    for (const [img, dur] of seq) { setTimeout(() => setImage(img), d); d += dur; }
+    setTimeout(() => { yawning = false; }, d);
+  }
+  // 夜间（22:00–07:00）自动待机表情改成打哈欠，其余时段仍为微笑
+  let dbgNight = new URLSearchParams(location.search).get('night') === '1';
+  function isNight() {
+    if (dbgNight) return true;
+    const h = new Date().getHours();
+    return h >= 22 || h < 7;
+  }
+  function autoHappy() {
+    setTimeout(() => { if (!sharkMode) (isNight() ? yawn() : happySmile()); autoHappy(); }, 12000 + Math.random()*12000);
+  }
+  autoHappy();
+
+  // 坏笑：鼠标和键盘同时超过 30 分钟无交互时触发一次。
+  // 优先级高于歪头/开心/视线/打哈欠；打盹时不触发；与喝水撞上则先喝水后播放。
+  // 触发后或任意鼠标键盘操作都会重新计时。
+  function resetGrinTimer() {
+    clearTimeout(grinTimer);
+    grinTimer = setTimeout(() => triggerGrin(), GRIN_DELAY);
+  }
+  function triggerGrin() {
+    if (sharkMode) return;
+    if (sleeping) return;                                   // 打盹时不触发
+    if (drinking) { grinPending = true; return; }            // 喝水优先：排队
+    if (gazeActive || holdingPat || patAnimating || tiltAnim) { grinPending = true; return; }
+    playGrin(true);
+  }
+  function playGrin(force) {
+    if (sharkMode) return;
+    if (sleeping) return;
+    if (drinking) { grinPending = true; return; }
+    if (grinning) return;
+    if (!force && (gazeActive || holdingPat || patAnimating || tiltAnim)) { grinPending = true; return; }
+    // 打断低优先级待机动作：眨眼/开心/打哈欠/歪头/视线
+    blinking = false; emoting = false; yawning = false;
+    if (tiltAnim) { tiltAnim = null; applyTilt(0); }
+    gazeSuspended = true;
+    grinning = true;
+    const token = ++grinToken;
+    // 补帧序列：睁眼 → 5 档扬嘴 → 5 档眯眼 → 坏笑保持 → 5 档收眼 → 5 档收嘴 → 睁眼
+    // 每档 48ms，进出各约 480ms，保持 2000ms，总计约 2960ms；气泡动画 2.7s 覆盖主要时段
+    const seq = [[frames['open_n'], 0]];
+    GRIN_MOUTH_T.forEach(k => seq.push([grinMouthFrames[k], 48]));       // 扬嘴（睁眼不变）
+    GRIN_EYE_T.forEach(k => seq.push([grinEyeFrames[k], 48]));           // 眯眼（嘴保持上扬）
+    seq.push([grinImg, 2000]);                                            // 坏笑保持
+    [...GRIN_EYE_T].reverse().slice(1).forEach(k => seq.push([grinEyeFrames[k], 48]));    // 收眼
+    [...GRIN_MOUTH_T].reverse().slice(1).forEach(k => seq.push([grinMouthFrames[k], 48]));// 收嘴
+    seq.push([frames['open_n'], 0]);
+    // 气泡：重播时先重置动画
+    grinTip.classList.remove('on'); void grinTip.offsetWidth; grinTip.classList.add('on');
+    let d = 0;
+    for (const [img, dur] of seq) {
+      setTimeout(() => {
+        if (token !== grinToken) return;
+        grinAllowedImg = img;
+        setImage(img);
+      }, d);
+      d += dur;
+    }
+    setTimeout(() => {
+      if (token !== grinToken) return;
+      grinning = false;
+      grinAllowedImg = null;
+      gazeSuspended = false;
+      grinTip.classList.remove('on');
+      resetGrinTimer();        // 触发后重新计算时间
+    }, d);
+  }
+  resetGrinTimer();
+
+  // 待机动画：鱼缸小鲨鱼轻微来回摆动；摸鱼时暂停并播放躲闪
+  const FISH_SEQ = [0,1,2,3,4,5,6,7,8,9,10,11,12,11,10,9,8,7,6,5,4,3,2,1];
+  let fishStep = 0, fishToken = 0, fishReacting = false;
+  function setFishFrame(i) {
+    if (i === fishFrame) return;
+    fishFrame = i;
+    uploadFishTexture();
+  }
+  function swimFish() {
+    if (sharkMode) return;
+    const token = fishToken;
+    setFishFrame(FISH_SEQ[fishStep]);
+    fishStep++;
+    if (fishStep < FISH_SEQ.length) {
+      setTimeout(() => { if (token === fishToken && !fishReacting) swimFish(); }, 120);
+    } else {
+      setFishFrame(0);
+      autoFish();
+    }
+  }
+  function autoFish() {
+    if (sharkMode) return;
+    const token = fishToken;
+    setTimeout(() => {
+      if (token === fishToken && !fishReacting && !sharkMode) { fishStep = 0; swimFish(); }
+    }, 6000 + Math.random()*6000);
+  }
+  function reactFish() {
+    if (sharkMode || transforming) return;   // 变身形态冻结摸鱼交互
+    if (countFishClick()) return;            // 连续三次点击小鲨鱼 → 变身
+    wakeUp();   // 摸鱼时先唤醒
+    if (fishReacting) return;
+    fishToken++;
+    fishReacting = true;
+    bubbles.classList.add('on');
+    const seq = [[13, 130], [14, 160], [0, 0]];
+    let d = 0;
+    for (const [f, dur] of seq) {
+      setTimeout(() => setFishFrame(f), d);
+      d += dur;
+    }
+    setTimeout(() => {
+      bubbles.classList.remove('on');
+      fishReacting = false;
+      autoFish();
+    }, d + 220);
+  }
+  autoFish();
+
+  // ---------- 摸头交互：按住播放进入微笑并保持，松开播放退出微笑 ----------
+  function isHeadArea(x, y) {
+    // 画布 320 坐标，覆盖头顶到下巴的椭圆区域
+    const cx = 140, cy = 92, rx = 78, ry = 74;
+    const dx = (x - cx) / rx, dy = (y - cy) / ry;
+    return dx*dx + dy*dy <= 1;
+  }
+  // 视线跟随的触发区：只覆盖脸部（双眼到嘴），比摸头区小
+  const FACE_CX = 158, FACE_CY = 134, FACE_RX = 170, FACE_RY = 148;
+  function isFaceArea(x, y) {
+    const dx = (x - FACE_CX) / FACE_RX, dy = (y - FACE_CY) / FACE_RY;
+    return dx*dx + dy*dy <= 1;
+  }
+  function isTankArea(x, y) {
+    // 鱼缸窗口大致范围（画布 320 坐标）
+    return x >= 172 && x <= 224 && y >= 238 && y <= 270;
+  }
+  function canvasPoint(e) {
+    const r = cv.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * CSS_SIZE / r.width,
+      y: (e.clientY - r.top) * CSS_SIZE / r.height
+    };
+  }
+  // 低头：用头部权重做向下位移，肩部以下不受影响
+  function setNodTarget(v) {
+    nodTarget = v;
+    if (nodRAF === null) nodRAF = requestAnimationFrame(stepNod);
+  }
+  function stepNod() {
+    const diff = nodTarget - patNod;
+    if (Math.abs(diff) < 0.004) {
+      patNod = nodTarget;
+      nodRAF = null;
+      dirty = true;
+      return;
+    }
+    patNod += diff * 0.18;
+    dirty = true;
+    nodRAF = requestAnimationFrame(stepNod);
+  }
+  function setPatImage(img) {
+    currentPatImg = img;
+    setImage(img);
+  }
+  let patToken = 0;
+  // 按住：播放现有微笑动画的进入段，然后停在最大微笑
+  function playPatIntro() {
+    const token = ++patToken;
+    holdingPat = false;
+    patAnimating = true;
+    setNodTarget(1);
+    const seq = [
+      [happyImages.happy_half, 50],
+      [happyImages.happy_full, 50],
+      [happyImages.happy_full_smile_04, 21],
+      [happyImages.happy_full_smile_08, 21],
+      [happyImages.happy_full_smile_12, 21],
+      [happyImages.happy_full_smile_16, 21],
+      [happyImages.happy_full_smile_20, 21],
+      [happyImages.happy_full_smile_25, 21],
+      [happyImages.happy_full_smile_29, 21],
+      [HOLD_SMILE_IMG, 0]
+    ];
+    setPatImage(seq[0][0]);
+    let d = seq[0][1];
+    for (let i = 1; i < seq.length; i++) {
+      const img = seq[i][0], dur = seq[i][1];
+      setTimeout(() => { if (token === patToken) setPatImage(img); }, d);
+      d += dur;
+    }
+    setTimeout(() => {
+      if (token !== patToken) return;
+      patAnimating = false;
+      holdingPat = true;
+    }, d);
+  }
+  // 松开：从当前帧接续播放退出段，恢复睁眼
+  function playPatOutro() {
+    const token = ++patToken;
+    holdingPat = false;
+    patAnimating = true;
+    setNodTarget(0);
+    const seq = [
+      [happyImages.happy_full_smile_29, 22],
+      [happyImages.happy_full_smile_25, 22],
+      [happyImages.happy_full_smile_20, 22],
+      [happyImages.happy_full_smile_16, 22],
+      [happyImages.happy_full_smile_12, 22],
+      [happyImages.happy_full_smile_08, 22],
+      [happyImages.happy_full_smile_04, 22],
+      [happyImages.happy_full, 35],
+      [happyImages.happy_half, 45],
+      [frames['open_n'], 0]
+    ];
+    let start = seq.findIndex(p => p[0] === currentPatImg);
+    if (start < 0) start = 0;
+    let d = 0;
+    for (let i = start; i < seq.length; i++) {
+      const img = seq[i][0], dur = seq[i][1];
+      setTimeout(() => { if (token === patToken) setPatImage(img); }, d);
+      d += dur;
+    }
+    setTimeout(() => {
+      if (token !== patToken) return;
+      patAnimating = false;
+      currentPatImg = null;
+    }, d);
+  }
+  let patting = false;
+  // 拖拽移动：按住身体（非头部、非鱼缸）拖动整个舞台，松手固定在新位置
+  function startDrag(e) {
+    noteActivity();   // 拖拽也算与缇雅交互：唤醒打盹 / 节日气泡 / 重置计时
+    dragging = true;
+    dragPointerId = e.pointerId;
+    dragStartX = e.clientX; dragStartY = e.clientY;
+    dragBaseX = stageX; dragBaseY = stageY;
+    cv.style.cursor = 'grabbing';
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  }
+  function beginPat(e) {
+    if (sharkMode) return;   // 变身形态冻结摸头
+    wakeUp();   // 摸头优先级高于打盹：先唤醒
+    const p = canvasPoint(e);
+    if (isTankArea(p.x, p.y)) { reactFish(); return; }   // 鱼缸：摸鱼躲闪
+    if (isHeadArea(p.x, p.y)) {                          // 头部：摸头（保持原样）
+      gazeSuspended = true;   // 摸头优先级最高：结束本次脸部悬停的视线跟随
+      gazeTargetX = 0; gazeTargetY = 0; dbgGazeForce = false;
+      patting = true;
+      playPatIntro();
+      sparkles.classList.add('on');
+      cv.style.cursor = 'grabbing';
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault();
+      return;
+    }
+    startDrag(e);                                        // 身体其余区域：拖拽移动
+  }
+  function movePat(e) {
+    if (dragging) {
+      const rawX = dragBaseX + (e.clientX - dragStartX);
+      const rawY = dragBaseY + (e.clientY - dragStartY);
+      [stageX, stageY] = clampStage(rawX, rawY);
+      stage.style.transform = 'translate(' + stageX + 'px,' + stageY + 'px)';
+      return;
+    }
+    const p = canvasPoint(e);
+    if (!patting) cv.style.cursor = (isHeadArea(p.x, p.y) || isTankArea(p.x, p.y)) ? 'pointer' : 'grab';
+    // 按住头部期间播放/保持微笑，鼠标可以在头上自由来回拖动
+  }
+  function endPat(e) {
+    if (dragging) {
+      if (dragPointerId !== null && e.pointerId !== dragPointerId) return;
+      dragging = false;
+      dragPointerId = null;
+      cv.style.cursor = 'grab';
+      try { cv.releasePointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+    if (!patting) return;
+    patting = false;
+    playPatOutro();
+    sparkles.classList.remove('on');
+    cv.style.cursor = 'grab';
+    try { cv.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+  // 按钮：模拟一次短暂按住（进入动画 + 保持 + 退出动画）
+  function patHead() {
+    if (sharkMode) return;
+    wakeUp();   // 摸头优先级高于打盹：先唤醒
+    if (holdingPat || patAnimating) return;
+    gazeSuspended = true;
+    gazeTargetX = 0; gazeTargetY = 0; dbgGazeForce = false;
+    playPatIntro();
+    sparkles.classList.add('on');
+    setTimeout(() => { if (!patting) playPatOutro(); }, 1200);
+    setTimeout(() => { if (!patting) sparkles.classList.remove('on'); }, 1500);
+  }
+  cv.addEventListener('pointerdown', beginPat);
+  cv.addEventListener('pointermove', movePat);
+  cv.addEventListener('pointerup', endPat);
+  cv.addEventListener('pointercancel', endPat);
+  cv.addEventListener('pointerleave', () => { if (!patting && !dragging) cv.style.cursor = 'grab'; });
+  cv.style.cursor = 'grab';
+  // 归位：把拖拽后的舞台移回初始居中位置
+  document.getElementById('resetPosBtn').addEventListener('click', () => {
+    stageX = 0; stageY = 0;
+    stage.style.transition = 'transform .35s ease';
+    stage.style.transform = 'translate(0px,0px)';
+    setTimeout(() => { stage.style.transition = ''; }, 380);
+  });
+  // 窗口缩放后重新校正，避免缇雅停留在缩小后的视口之外
+  window.addEventListener('resize', applyStageClamp);
+  // 变身形态：按钮切换（方便预览，绕过三击）
+  document.getElementById('sharkBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    if (sharkMode) exitSharkMode(); else enterSharkMode();
+  });
+
+  // ---------- WebGL 连续网格歪头 ----------
+  const SIZE = 320, ROWS = 128, COLS = 8;
+  const STEP_Y = SIZE / ROWS, STEP_X = SIZE / COLS;
+  const PIVOT_X = SIZE / 2, PIVOT_SRC_Y = 354;   // 源图 640 坐标
+  const BLEND_TOP = 325, BLEND_BOTTOM = 405;     // 源图 640 坐标
+  const PIVOT_Y = PIVOT_SRC_Y / 2;               // 画布 320 坐标
+  const BLEND_TOP_D = BLEND_TOP / 2, BLEND_BOTTOM_D = BLEND_BOTTOM / 2;
+  function smootherstep(t) { t=Math.max(0,Math.min(1,t)); return t*t*t*(t*(t*6-15)+10); }
+  // 二维权重：头部整体跟随；越靠近肩膀（下、两侧）权重越低，肩线保持自然
+  function headWeight(x, y) {
+    const wy = 1 - smootherstep((y - BLEND_TOP_D) / (BLEND_BOTTOM_D - BLEND_TOP_D));
+    if (wy <= 0) return 0;
+    const dist = Math.abs(x - PIVOT_X) / PIVOT_X;
+    const side = smootherstep((dist - 0.15) / 0.85);
+    return wy * (1 - (1 - wy) * side * 0.9);
+  }
+
+  const gl = cv.getContext('webgl', {alpha:true, premultipliedAlpha:false, antialias:true});
+  if (!gl) {
+    cv.style.display = 'none';
+    fallback.style.display = 'block';
+  }
+
+  let prog, posBuf, uvBuf, idxBuf, tex, uRes, uGazeLoc, idxCount;
+  let fishTex, fishPosBuf, fishUvBuf, fishIdxBuf, fishIdxCount;
+  const VCOUNT = (ROWS+1)*(COLS+1);
+  const verts = new Float32Array(VCOUNT*2);
+  const uvs = new Float32Array(VCOUNT*2);
+  const indices = [];
+
+  if (gl) {
+    const vsSrc = `
+      attribute vec2 a_pos;
+      attribute vec2 a_uv;
+      uniform vec2 u_res;
+      varying vec2 v_uv;
+      void main() {
+        vec2 p = (a_pos / u_res) * 2.0 - 1.0;
+        gl_Position = vec4(p.x, -p.y, 0.0, 1.0);
+        v_uv = a_uv;
+      }`;
+    const fsSrc = `
+      precision mediump float;
+      uniform sampler2D u_tex;
+      uniform vec2 u_gaze;   // -1..1，鼠标相对角色的方向
+      varying vec2 v_uv;
+      // 只在虹膜附近做偏移，眼线/睫毛/脸部其余像素不动
+      float irisMask(vec2 uv, vec2 c) {
+        vec2 d = (uv - c) / vec2(0.052, 0.040);
+        return 1.0 - smoothstep(0.72, 1.0, length(d));
+      }
+      // 刘海上层：右眼左上方那缕深色发梢，从原图取样，始终盖在虹膜上
+      float hairLayer(vec2 uv, vec4 src) {
+        float rx = smoothstep(0.550, 0.562, uv.x) * (1.0 - smoothstep(0.614, 0.626, uv.x));
+        float ry = smoothstep(0.396, 0.408, uv.y) * (1.0 - smoothstep(0.430, 0.442, uv.y));
+        float lum = dot(src.rgb, vec3(0.299, 0.587, 0.114));
+        float dark = 1.0 - smoothstep(0.28, 0.45, lum);
+        return rx * ry * dark;
+      }
+      // 上眼睑/睫毛压住虹膜顶部；向上看时遮盖更多，虹膜上缘藏进睫毛下
+      float lidClip(vec2 uv, vec2 c) {
+        float up = clamp(-u_gaze.y, 0.0, 1.0);
+        float lidY = c.y - 0.030 + up * 0.006;
+        return smoothstep(lidY - 0.003, lidY + 0.003, uv.y);
+      }
+      void main() {
+        vec2 c1 = vec2(0.423, 0.431);
+        vec2 c2 = vec2(0.590, 0.431);
+        vec2 mid = (c1 + c2) * 0.5;
+        // 虚拟注视点在角色正前方：每只眼各自计算方向，近处自然内聚、远处趋于平行
+        const float DEPTH = 0.6;
+        vec3 target = vec3(mid + u_gaze * vec2(0.7, 0.7), -DEPTH);
+        vec3 d1 = normalize(target - vec3(c1, 0.0));
+        vec3 d2 = normalize(target - vec3(c2, 0.0));
+        vec2 o1 = d1.xy * vec2(0.007, 0.004);
+        vec2 o2 = d2.xy * vec2(0.007, 0.004);
+        float m1 = irisMask(v_uv, c1) * lidClip(v_uv, c1);
+        float m2 = irisMask(v_uv, c2) * lidClip(v_uv, c2);
+        vec2 uv = v_uv - (o1 * m1 + o2 * m2);
+        vec4 col = texture2D(u_tex, uv);
+        // 刘海上层：右眼发梢用原图像素覆盖，虹膜移到其下方时自然被遮挡
+        float hl = hairLayer(v_uv, texture2D(u_tex, v_uv));
+        gl_FragColor = mix(col, texture2D(u_tex, v_uv), hl);
+      }`;
+    function shader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+
+    posBuf = gl.createBuffer(); uvBuf = gl.createBuffer(); idxBuf = gl.createBuffer();
+    tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    uRes = gl.getUniformLocation(prog, 'u_res');
+    uGazeLoc = gl.getUniformLocation(prog, 'u_gaze');
+    gl.uniform1i(gl.getUniformLocation(prog, 'u_tex'), 0);
+
+    for (let j = 0; j <= ROWS; j++) {
+      const y = j * STEP_Y;
+      for (let c = 0; c <= COLS; c++) {
+        const k = (j*(COLS+1)+c)*2;
+        uvs[k] = (c*STEP_X)/SIZE; uvs[k+1] = y/SIZE;
+      }
+    }
+    for (let j = 0; j < ROWS; j++) {
+      for (let c = 0; c < COLS; c++) {
+        const a = j*(COLS+1)+c, b = a+1, d = a+(COLS+1), e = d+1;
+        indices.push(a,b,d, b,e,d);
+      }
+    }
+    idxCount = indices.length;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+
+    // 鱼缸覆盖层：一个不参与歪头的全幅四边形
+    fishPosBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, fishPosBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      0, 0, SIZE, 0, 0, SIZE, SIZE, SIZE
+    ]), gl.STATIC_DRAW);
+    fishUvBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, fishUvBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      0, 0, 1, 0, 0, 1, 1, 1
+    ]), gl.STATIC_DRAW);
+    fishIdxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fishIdxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0,1,2, 1,3,2]), gl.STATIC_DRAW);
+    fishIdxCount = 6;
+    fishTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, fishTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+      new Uint8Array([0,0,0,0]));
+  }
+
+  function uploadTexture() {
+    if (!gl || !currentImg.complete || !currentImg.naturalWidth) return;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, currentImg);
+    dirty = true;
+  }
+  function uploadFishTexture() {
+    if (!gl) return;
+    const img = fishImages[fishFrame];
+    if (!img || !img.complete || !img.naturalWidth) return;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, fishTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    dirty = true;
+  }
+  uploadTexture();
+  uploadFishTexture();
+
+  function updateVertices() {
+    for (let j = 0; j <= ROWS; j++) {
+      const y = j * STEP_Y;
+      for (let c = 0; c <= COLS; c++) {
+        const x = c * STEP_X;
+        const w = headWeight(x, y);
+        const a = tiltAngle * w * Math.PI / 180;
+        const co = Math.cos(a), si = Math.sin(a);
+        const dx = x - PIVOT_X, dy = y - PIVOT_Y;
+        const nod = patNod * w;
+        const k = (j*(COLS+1)+c)*2;
+        // 视线跟随：头部极轻微随动，肩部以下不受影响
+        verts[k]   = PIVOT_X + dx*co + dy*si + gazeX * 1.2 * w;
+        // 低头：头部随权重向下位移，肩部以下保持不动
+        verts[k+1] = PIVOT_Y - dx*si + dy*co + nod * 4 + gazeY * 0.6 * w;
+      }
+    }
+  }
+
+  function render() {
+    if (!gl || !dirty) return;
+    dirty = false;
+    updateVertices();
+    gl.viewport(0,0,cv.width,cv.height);
+    gl.clearColor(0,0,0,0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+    const aPos = gl.getAttribLocation(prog,'a_pos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos,2,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+    const aUv = gl.getAttribLocation(prog,'a_uv');
+    gl.enableVertexAttribArray(aUv);
+    gl.vertexAttribPointer(aUv,2,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.uniform2f(uRes,SIZE,SIZE);
+    gl.uniform2f(uGazeLoc, gazeX, gazeY);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(gl.getUniformLocation(prog,'u_tex'), 0);
+    gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_SHORT, 0);
+
+    // 鱼缸覆盖层：固定不歪头，直接盖在主图上
+    const aPos2 = gl.getAttribLocation(prog,'a_pos');
+    gl.bindBuffer(gl.ARRAY_BUFFER, fishPosBuf);
+    gl.enableVertexAttribArray(aPos2);
+    gl.vertexAttribPointer(aPos2,2,gl.FLOAT,false,0,0);
+    const aUv2 = gl.getAttribLocation(prog,'a_uv');
+    gl.bindBuffer(gl.ARRAY_BUFFER, fishUvBuf);
+    gl.enableVertexAttribArray(aUv2);
+    gl.vertexAttribPointer(aUv2,2,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fishIdxBuf);
+    gl.uniform2f(uGazeLoc, 0, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, fishTex);
+    gl.uniform1i(gl.getUniformLocation(prog,'u_tex'), 1);
+    gl.drawElements(gl.TRIANGLES, fishIdxCount, gl.UNSIGNED_SHORT, 0);
+  }
+  function updateGaze() {
+    if (sharkMode) return;
+    const hover = dbgGazeForce || (lastPointer.inside && isFaceArea(lastPointer.x, lastPointer.y));
+    if (!hover) gazeSuspended = false;               // 离开脸部后解除摸头造成的暂停
+    const busy = patting || holdingPat || patAnimating || grinning || blinking || emoting || !!tiltAnim;
+    gazeActive = hover && !gazeSuspended && !busy;
+    const tx = gazeActive ? gazeTargetX : 0, ty = gazeActive ? gazeTargetY : 0;
+    if (Math.abs(tx - gazeX) < 0.002 && Math.abs(ty - gazeY) < 0.002) {
+      if (gazeX !== tx || gazeY !== ty) { gazeX = tx; gazeY = ty; dirty = true; }
+      return;
+    }
+    gazeX += (tx - gazeX) * 0.1;
+    gazeY += (ty - gazeY) * 0.1;
+    dirty = true;
+  }
+  function loop() { updateGaze(); render(); requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+
+  function applyTilt(deg) {
+    tiltAngle = deg;
+    dirty = true;
+    if (!gl) {
+      // 无 WebGL 时退化为预制歪头帧，避免裂开
+      fallback.src = Math.abs(deg) < 2 ? currentImg.src
+        : (deg > 0 ? 'generated-images/tilt_L12.png' : 'generated-images/tilt_R12.png');
+    }
+  }
+  applyTilt(0);
+
+  function easeInOut(t) { return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+  let tiltAnim = null;
+  function doTilt(dir) {
+    if (sharkMode || transforming) return;
+    if (sleeping || grinning || drinking || yawning || gazeActive || tiltAnim) return;
+    const max = dir * (10 + Math.random()*3);
+    const keys = [[0,0],[520,max],[1750,max],[2400,0]];
+    const start = performance.now();
+    tiltAnim = () => {
+      const now = performance.now() - start;
+      let val = 0;
+      if (now >= keys[3][0]) { val = 0; tiltAnim = null; }
+      else {
+        for (let i=0; i<keys.length-1; i++) {
+          const a=keys[i], b=keys[i+1];
+          if (now>=a[0] && now<b[0]) {
+            const p=easeInOut((now-a[0])/(b[0]-a[0]));
+            val=a[1]+(b[1]-a[1])*p;
+            break;
+          }
+        }
+      }
+      applyTilt(val);
+      if (tiltAnim) requestAnimationFrame(tiltAnim);
+    };
+    requestAnimationFrame(tiltAnim);
+  }
+  function autoTilt() {
+    setTimeout(() => { if (!sharkMode) doTilt(1); autoTilt(); }, 30000 + Math.random()*30000);   // 只向画面左侧歪，30~60 秒随机一次
+  }
+  autoTilt();
+
+  document.getElementById('testBtn').addEventListener('click', () => doTilt(1));
+  document.getElementById('happyBtn').addEventListener('click', () => happySmile());
+  document.getElementById('fishBtn').addEventListener('click', () => { fishStep = 0; swimFish(); });
+  document.getElementById('patBtn').addEventListener('click', patHead);
+  document.getElementById('fishPatBtn').addEventListener('click', reactFish);
+
+  // 视线轻跟随：只有鼠标停在脸部附近才触发，离开脸部立即恢复
+  window.addEventListener('pointermove', e => {
+    const p = canvasPoint(e);
+    lastPointer.x = p.x; lastPointer.y = p.y; lastPointer.inside = true;
+    if (dragging || patting || holdingPat || patAnimating || gazeSuspended) return;
+    if (!isFaceArea(p.x, p.y)) return;
+    gazeTargetX = Math.max(-1, Math.min(1, (p.x - FACE_CX) / FACE_RX));
+    gazeTargetY = Math.max(-1, Math.min(1, (p.y - FACE_CY) / FACE_RY)) * 0.6;
+  });
+  function clearPointer() { lastPointer.inside = false; gazeTargetX = 0; gazeTargetY = 0; }
+  window.addEventListener('blur', clearPointer);
+  document.addEventListener('mouseleave', clearPointer);
+  const dbgGaze = new URLSearchParams(location.search).get('gaze');
+  if (dbgGaze !== null) { gazeTargetX = Math.max(-1, Math.min(1, Number(dbgGaze) || 0)); dbgGazeForce = true; }
+  const dbgGazeY = new URLSearchParams(location.search).get('gazey');
+  if (dbgGazeY !== null) { gazeTargetY = Math.max(-0.6, Math.min(0.6, (Number(dbgGazeY) || 0) * 0.6)); dbgGazeForce = true; }
+  document.getElementById('gazeBtn').addEventListener('click', () => {
+    dbgGazeForce = true;
+    gazeTargetX = -1; gazeTargetY = 0;
+    setTimeout(() => { gazeTargetX = 1; }, 700);
+    setTimeout(() => { gazeTargetX = 0; dbgGazeForce = false; }, 1400);
+  });
+
+  // 打盹交互：只有与缇雅本身交互（指针落在她身上 / 点击她 / 触摸她）才唤醒并重置计时。
+  // 正常使用电脑（打字、滚动滚轮、在别处移动鼠标）不唤醒她。
+  function isOverPet(e) {
+    const r = cv.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right &&
+           e.clientY >= r.top && e.clientY <= r.bottom;
+  }
+  ['pointermove','pointerdown','touchstart'].forEach(ev =>
+    window.addEventListener(ev, e => { if (isOverPet(e)) noteActivity(); }, { passive:true }));
+  // 坏笑计时：任意鼠标或键盘活动都重新计算 30 分钟空闲时间（不必落在缇雅身上）
+  ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(ev =>
+    window.addEventListener(ev, resetGrinTimer, { passive:true }));
+  // 面板上的交互按钮也算与缇雅互动
+  ['testBtn','happyBtn','fishBtn','fishPatBtn','patBtn','gazeBtn'].forEach(id =>
+    document.getElementById(id).addEventListener('click', noteActivity));
+  document.getElementById('waterBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    drinkWater(true);
+    resetSleepTimer();
+  });
+  if (new URLSearchParams(location.search).get('sleep') === '1') {
+    setTimeout(() => enterSleep(true), 100);   // 调试：直接进入打盹
+  }
+  if (new URLSearchParams(location.search).get('drink') === '1') {
+    setTimeout(() => drinkWater(true), 100);   // 调试：直接进入喝水提醒
+  }
+  if (new URLSearchParams(location.search).get('yawn') === '1') {
+    setTimeout(() => yawn(), 100);   // 调试：直接进入打哈欠
+  }
+  if (new URLSearchParams(location.search).get('grin') === '1') {
+    setTimeout(() => playGrin(true), 100);   // 调试：直接进入坏笑
+  }
+  document.getElementById('grinBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    playGrin(true);
+    resetGrinTimer();
+  });
+  document.getElementById('yawnBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    yawn();
+    resetSleepTimer();
+  });
+  document.getElementById('holidayBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    showHolidayTip(true);   // 调试：忽略当日限制，强制预览
+  });
+  document.getElementById('sleepBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    if (sleeping) { wakeUp(); resetSleepTimer(); }
+    else enterSleep(true);
+  });
+</script>
+
+  <!-- 桌宠宿主桥接：鼠标命中检测，透明区域自动穿透 -->
+  <script>
+  (function () {
+    if (!window.petHost) return;
+    const cv = document.getElementById('cv');
+    const pet = document.getElementById('pet');
+    const sharkForm = document.getElementById('sharkForm');
+    const sharkBig = document.getElementById('sharkBig');
+    let last = null;
+    function overInteractive(x, y) {
+      // 大鲨鱼形态：落在鲨鱼图片矩形内即可交互
+      if (sharkForm && sharkForm.classList.contains('on') && sharkBig) {
+        const r = sharkBig.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+      }
+      // 缇雅形态：落在 canvas 矩形内即可交互（含头部/鱼缸/身体，覆盖所有交互区）
+      if (pet && pet.style.display !== 'none' && cv) {
+        const r = cv.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+      }
+      return false;
+    }
+    window.addEventListener('pointermove', e => {
+      const on = overInteractive(e.clientX, e.clientY);
+      if (on !== last) { last = on; window.petHost.setInteractive(on); }
+    }, { passive: true });
+    // 离开窗口时恢复穿透
+    document.addEventListener('mouseleave', () => { last = false; window.petHost.setInteractive(false); });
+  })();
+  </script>
+
+  <script>
+  // 桌宠：在人物身上右键退出（托盘也可退出）
+  window.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (window.petHost) window.petHost.quit();
+  });
+  </script>
+</body>
+</html>
